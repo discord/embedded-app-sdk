@@ -32,23 +32,24 @@ export function zodCoerceUnhandledValue<T extends UnhandledObject>(inputObject: 
   );
 }
 
-export interface ZodEffectOverlayType<T extends ZodTypeAny> extends zod.ZodEffects<T> {
+export type ZodEffectOverlayType<T extends ZodTypeAny> = zod.ZodPipe<
+  zod.ZodCustom<unknown, unknown>,
+  zod.ZodTransform<zod.output<T>, unknown>
+> & {
   overlayType: T;
-  // Don't allow accessing the intermediate wrapper
-  innerType(): never;
-  _def: never;
-}
+};
 
 /**
  * Fallback to the default zod value if parsing fails.
  */
 export function fallbackToDefault<T extends ZodDefault<ZodTypeAny>>(schema: T): ZodEffectOverlayType<T> {
-  const transform = zod.custom().transform((data) => {
+  const transform = zod.custom().transform((data): zod.output<T> => {
     const res = schema.safeParse(data);
     if (res.success) {
       return res.data;
     }
-    return schema._def.defaultValue();
+    // parsing undefined yields the schema's default value
+    return schema.parse(undefined);
   }) as ZodEffectOverlayType<T>;
   // Must set this inner schema so inspection works correctly
   transform.overlayType = schema;

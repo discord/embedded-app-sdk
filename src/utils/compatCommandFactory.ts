@@ -34,13 +34,13 @@ export default function compatCommandFactory<
     try {
       const reply = await sendCommand({cmd, args, transfer: transferTransform(args)});
       const parsed = payload.parse(reply);
-      return parsed.data;
+      return parsed.data as zod.infer<Response>;
     } catch (error: any) {
       if (error.code === RPCErrorCodes.INVALID_PAYLOAD) {
         const fallbackArgs = fallbackTransform(args);
         const reply = await sendCommand({cmd, args: fallbackArgs, transfer: transferTransform(fallbackArgs)});
         const parsed = payload.parse(reply);
-        return parsed.data;
+        return parsed.data as zod.infer<Response>;
       } else {
         throw error;
       }

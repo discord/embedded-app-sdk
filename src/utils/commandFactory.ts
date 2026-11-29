@@ -24,6 +24,6 @@ export function schemaCommandFactory<T extends Command, TArgs = InferArgs<T>>(
       transfer: transferTransform(args),
     });
     const parsed = payload.parse(reply);
-    return parsed.data;
+    return parsed.data as InferResponse<T>;
   };
 }
