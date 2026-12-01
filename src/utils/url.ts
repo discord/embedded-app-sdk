@@ -9,8 +9,22 @@
  **/
 const SUBSTITUTION_REGEX = /\{([a-z]+)\}/g;
 function regexFromTarget(target: string): RegExp {
-  const regexString = target.replace(SUBSTITUTION_REGEX, (match, name) => `(?<${name}>[\\w-]+)`);
-  return new RegExp(`${regexString}(/|$)`);
+  // Escape `.` so it matches a literal dot rather than any character, then
+  // expand `{name}` tokens into named groups matching a single host label.
+  // `.` is the only regex metacharacter a valid host can contain, and it is
+  // never part of a `{name}` token, so escaping it before expansion is safe.
+  const regexString = target.replace(/\./g, '\\.').replace(SUBSTITUTION_REGEX, (match, name) => `(?<${name}>[\\w-]+)`);
+  // Anchor so the whole host must match, not just a substring (`example.com`
+  // must not match `cdn.example.com` or `notexample.com`).
+  return new RegExp(`^${regexString}$`);
+}
+
+// A mapping with a target path (e.g. `discord.com/foo/bar`) only applies to
+// URLs at or below that path.
+function pathIsAtOrBelow(urlPath: string, targetPath: string): boolean {
+  if (targetPath === '' || targetPath === '/') return true;
+  const base = targetPath.endsWith('/') ? targetPath.slice(0, -1) : targetPath;
+  return urlPath === base || urlPath.startsWith(`${base}/`);
 }
 
 export interface MatchAndRewriteURLInputs {
@@ -34,9 +48,13 @@ export function matchAndRewriteURL({originalURL, prefix, prefixHost, target}: Ma
   const targetURL = new URL(`https://${target}`);
   // Depending on the environment, the URL constructor may turn `{` and `}` into `%7B` and `%7D`, respectively
   const targetRegEx = regexFromTarget(targetURL.host.replace(/%7B/g, '{').replace(/%7D/g, '}'));
-  const match = originalURL.toString().match(targetRegEx);
+  // Match the host alone, not the whole URL string: otherwise the target can
+  // match inside a subdomain, a query string, etc. and remap unrelated hosts.
+  const match = originalURL.host.match(targetRegEx);
   // Null match indicates that this target is not relevant
   if (match == null) return originalURL;
+  // Host matched; the mapping's target path must also contain the URL's path.
+  if (!pathIsAtOrBelow(originalURL.pathname, targetURL.pathname)) return originalURL;
   const newURL = new URL(originalURL.toString());
   newURL.host = prefixHost;
   newURL.pathname = prefix.replace(SUBSTITUTION_REGEX, (_, matchName) => {

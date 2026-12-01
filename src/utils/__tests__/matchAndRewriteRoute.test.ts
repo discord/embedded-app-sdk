@@ -193,6 +193,45 @@ describe('matchAndRewriteURL', () => {
       expect(resultURL).toBe(originalURL);
     });
 
+    it('does not match a different host that merely contains the target', () => {
+      // A subdomain, a longer host, or a dot treated as a wildcard must not match.
+      const NON_MATCHES: Array<Omit<MatchAndRewriteURLInputs, 'prefixHost' | 'prefix'>> = [
+        {originalURL: new URL('https://cdn.example.com/image.png'), target: 'example.com'},
+        {originalURL: new URL('https://notexample.com/foo'), target: 'example.com'},
+        {originalURL: new URL('https://exampleXcom/foo'), target: 'example.com'},
+        {originalURL: new URL('https://other.com/login?next=https://example.com/'), target: 'example.com'},
+      ];
+      for (const rest of NON_MATCHES) {
+        const originalURL = rest.originalURL;
+        const resultURL = matchAndRewriteURL({...rest, prefixHost: '123.foo.com', prefix: '/api'});
+        expect(resultURL).toBe(originalURL);
+      }
+    });
+
+    it('does not match when the url path is outside the target path', () => {
+      const originalURL = new URL('https://discord.com/other');
+      const resultURL = matchAndRewriteURL({
+        originalURL,
+        prefixHost: '123.discordsays.com',
+        prefix: '/',
+        target: 'discord.com/foo/bar',
+      });
+      expect(resultURL).toBe(originalURL);
+    });
+
+    it('picks the mapping whose host matches exactly, regardless of order', () => {
+      // Repro from discord/embedded-app-sdk#381: `cdn.example.com` must use the
+      // `cdn.example.com` mapping, not the `example.com` one listed first.
+      const result = attemptRemap({
+        url: new URL('https://cdn.example.com/image.png'),
+        mappings: [
+          {prefix: '/api', target: 'example.com'},
+          {prefix: '/cdn', target: 'cdn.example.com'},
+        ],
+      });
+      expect(result.toString()).toEqual('https://localhost/cdn/image.png');
+    });
+
     it("Doesn't matter what order url mappings are in", () => {
       const url1 = attemptRemap({
         url: new URL('https://foo.googleapis.com/v1/test:url?key=abc123'),
