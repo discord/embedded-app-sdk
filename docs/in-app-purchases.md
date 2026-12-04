@@ -63,7 +63,7 @@ SKU creation is handled entirely within the developer portal for the Application
 
 ![sku-mgmt-sidebar](/assets/sku-mgmt-sidebar.png)
 
-From this SKU Management Page, all SKUs for the Application wil be listed. If none exist, the table will be empty. To create a SKU, simply click "Create SKU", select the type of SKU you wish to create ("Durable", "Consumable"), supply a name in the modal, and select Confirm. Congratulations, you have created a SKU!
+From this SKU Management Page, all SKUs for the Application will be listed. If none exist, the table will be empty. To create a SKU, simply click "Create SKU", select the type of SKU you wish to create ("Durable", "Consumable"), supply a name in the modal, and select Confirm. Congratulations, you have created a SKU!
 
 ![create-sku](/assets/create-sku.png)
 
