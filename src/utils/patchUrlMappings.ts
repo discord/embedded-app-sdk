@@ -32,9 +32,11 @@ export function patchUrlMappings(
       if (input instanceof Request) {
         const newUrl = attemptRemap({url: absoluteURL(input.url), mappings});
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const {url, ...newInit} = (init ?? {}) as RequestInit & {url: any};
+        const {url, ...initOverrides} = (init ?? {}) as RequestInit & {url: any};
+        const newInit: RequestInit = {};
         Object.keys(Request.prototype).forEach((value) => {
-          if (value === 'url') return;
+          // The body is a stream that can only be read once, so it's resolved separately below
+          if (value === 'url' || value === 'body') return;
           try {
             // @ts-expect-error
             newInit[value] = input[value];
@@ -42,20 +44,18 @@ export function patchUrlMappings(
             console.warn(`Remapping fetch request key "${value}" failed`, ex);
           }
         });
-
-        return new Promise((resolve, reject) => {
-          try {
-            input.blob().then((blob) => {
-              if (input.method.toUpperCase() !== 'HEAD' && input.method.toUpperCase() !== 'GET' && blob.size > 0) {
-                newInit.body = blob;
-              }
-
-              resolve(fetchImpl(new Request(newUrl, newInit)));
-            });
-          } catch (ex) {
-            reject(ex);
-          }
+        // As with the native fetch, anything set in `init` takes precedence over the request
+        Object.entries(initOverrides).forEach(([key, value]) => {
+          // @ts-expect-error
+          if (value !== undefined) newInit[key] = value;
         });
+
+        const bodyPromise: Promise<BodyInit | undefined> =
+          newInit.body != null
+            ? Promise.resolve(newInit.body)
+            : input.blob().then((blob) => (blob.size > 0 ? blob : undefined));
+
+        return bodyPromise.then((body) => fetchImpl(new Request(newUrl, {...newInit, body})));
       }
 
       // Assuming a generic url or string
